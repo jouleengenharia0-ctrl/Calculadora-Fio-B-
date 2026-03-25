@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Solar - Neoenergia Cosern</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; padding: 20px; display: flex; justify-content: center; }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 500px; width: 100%; }
+        h2 { color: #005a8d; text-align: center; margin-bottom: 25px; border-bottom: 2px solid #00a14b; padding-bottom: 10px; }
+        .campo { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: #444; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 15px; background-color: #00a14b; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        button:hover { background-color: #007a38; transform: translateY(-2px); }
+        #box-resultado { margin-top: 25px; padding: 20px; border-radius: 10px; background-color: #f8fff9; border: 1px solid #d1e7dd; display: none; }
+        .linha-res { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 15px; border-bottom: 1px dashed #eee; padding-bottom: 4px; }
+        .total { font-size: 20px; color: #005a8d; font-weight: bold; margin-top: 15px; border-top: 2px solid #005a8d; padding-top: 10px; }
+        .destaque { color: #d9534f; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Calculadora Fio B Cosern</h2>
+    
+    <div class="campo">
+        <label>Consumo Total do Mês (kWh)</label>
+        <input type="number" id="inpConsumo" value="2173" step="1">
+    </div>
+
+    <div class="campo">
+        <label>Energia Injetada/Compensada (kWh)</label>
+        <input type="number" id="inpCompensado" value="1931" step="1">
+    </div>
+
+    <div class="campo">
+        <label>Ano da Fatura (Regra 14.300)</label>
+        <select id="selAno">
+            <option value="0.45">2025 (45% do Fio B)</option>
+            <option value="0.60" selected>2026 (60% do Fio B)</option>
+            <option value="0.75">2027 (75% do Fio B)</option>
+            <option value="0.90">2028 (90% do Fio B)</option>
+            <option value="0.90">2029+ (Permanente 90%)</option>
+        </select>
+    </div>
+
+    <div class="campo">
+        <label>Iluminação Pública (R$)</label>
+        <input type="number" id="inpCosip" value="242.58" step="0.01">
+    </div>
+
+    <button onclick="processarCalculo()">CALCULAR FATURA</button>
+
+    <div id="box-resultado">
+        <div class="linha-res"><span>Consumo Total:</span> <span id="resTotalKwh"></span></div>
+        <div class="linha-res"><span>Energia Compensada:</span> <span id="resCompKwh"></span></div>
+        <div class="linha-res"><span>Residual Faturado (Cheio):</span> <span class="destaque" id="resResidual"></span></div>
+        <hr>
+        <div class="linha-res"><span>Custo do Residual (TUSD+TE):</span> <span id="valResidual"></span></div>
+        <div class="linha-res"><span>Custo Pedágio Fio B:</span> <span id="valPedagio"></span></div>
+        <div class="linha-res"><span>Iluminação Pública:</span> <span id="valCosip"></span></div>
+        <div class="total">Total Estimado: R$ <span id="valFinal"></span></div>
+    </div>
+</div>
+
+<script>
+    function processarCalculo() {
+        // Tarifas base da sua conta (Com Tributos) [cite: 18, 34]
+        const TUSD_UNIT = 0.57575596; 
+        const TE_UNIT = 0.41476788;
+        const FIO_B_CHEIO_ESTIMADO = 0.3491; // 100% do Fio B calculado anteriormente
+
+        // Pegar valores dos campos
+        const consumo = parseFloat(document.getElementById('inpConsumo').value) || 0;
+        const compensado = parseFloat(document.getElementById('inpCompensado').value) || 0;
+        const percAno = parseFloat(document.getElementById('selAno').value);
+        const cosip = parseFloat(document.getElementById('inpCosip').value) || 0;
+
+        // 1. Cálculo do Residual (Diferença que você não gerou e precisa pagar o valor cheio)
+        let residualKwh = consumo - compensado;
+        if (residualKwh < 0) residualKwh = 0; // Se gerou mais do que consumiu, residual é zero
+        let custoResidual = residualKwh * (TUSD_UNIT + TE_UNIT);
+
+        // 2. Cálculo do Pedágio Fio B (Apenas sobre a parte que foi compensada)
+        // Se você compensou 1931 kWh, paga o % do Fio B sobre esses 1931
+        let valorFioBporKwh = FIO_B_CHEIO_ESTIMADO * percAno;
+        let custoPedagio = compensado * valorFioBporKwh;
+
+        // 3. Soma Final
+        let totalGeral = custoResidual + custoPedagio + cosip;
+
+        // Mostrar na tela
+        document.getElementById('box-resultado').style.display = 'block';
+        document.getElementById('resTotalKwh').innerText = consumo + " kWh";
+        document.getElementById('resCompKwh').innerText = compensado + " kWh";
+        document.getElementById('resResidual').innerText = residualKwh.toFixed(0) + " kWh";
+        
+        document.getElementById('valResidual').innerText = "R$ " + custoResidual.toFixed(2);
+        document.getElementById('valPedagio').innerText = "R$ " + custoPedagio.toFixed(2);
+        document.getElementById('valCosip').innerText = "R$ " + cosip.toFixed(2);
+        document.getElementById('valFinal').innerText = totalGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+    }
+</script>
+
+</body>
+</html>
